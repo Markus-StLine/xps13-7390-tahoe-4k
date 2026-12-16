@@ -1,5 +1,12 @@
 # Hackintosh: Dell XPS 13 7390 on macOS Tahoe
 
+> [!WARNING]
+> **`4k` branch: experimental and untested.** For the XPS 13 7390 with the 4K panel (Sharp `SHP14AD`). The repository author does not own this model and has **never booted this configuration**. Try it from a USB stick only.
+
+Differences from `main`, taken from [issue #2](https://github.com/Markus-StLine/xps13-7390-tahoe/issues/2) by @TTKTommy: three properties added to the iGPU in `DeviceProperties` (`disable-agdc`, `framebuffer-flags`, `framebuffer-patch-enable`).
+
+**Not included:** the `CFLVSwingFix.kext` described in the issue (its source is not available here) and the BIOS variable changes. According to the issue, without that patch 4K at 60 Hz can show snow or flicker after wake. The rest of this README, including *What works* and the release zip, refers to `main`.
+
 macOS Tahoe 26.7.3 with OpenCore 1.0.8, upgraded from Sonoma 14.8.7, dual booting with Windows.
 
 > Tested on a single machine. Back up first, and always try an EFI from a USB stick before touching the internal disk.
