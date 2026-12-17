@@ -3,9 +3,12 @@
 > [!WARNING]
 > **Experimental and untested.** This repository is for the XPS 13 7390 with the 4K panel (Sharp `SHP14AD`). The repository author does not own this model and has **never booted this configuration**. Try it from a USB stick only.
 
-Based on [xps13-7390-tahoe](https://github.com/Markus-StLine/xps13-7390-tahoe). Differences from it, taken from [issue #2](https://github.com/Markus-StLine/xps13-7390-tahoe/issues/2) by @TTKTommy: three properties added to the iGPU in `DeviceProperties` (`disable-agdc`, `framebuffer-flags`, `framebuffer-patch-enable`).
+Based on [xps13-7390-tahoe](https://github.com/Markus-StLine/xps13-7390-tahoe). Differences from it, taken from [issue #2](https://github.com/Markus-StLine/xps13-7390-tahoe/issues/2) by @TTKTommy:
+- Added `disable-agdc`, `framebuffer-flags` (`0x00835B0B`), and `framebuffer-patch-enable` to the iGPU in `DeviceProperties` (with `enable-backlight-registers-fix` normalized to `<data>AQAAAA==</data>` and ineffective `igfxrpsc=1` removed from `boot-args`).
+- Added [`CFLVSwingFix.kext`](https://github.com/TTKTommy/CFLVSwingFix) to `Kernel > Add` to fix 4K 60 Hz (HBR2 5.40 Gbps) wake snow and intermittent black-flicker.
+- Added the required 4K BIOS 1.21.0 DVMT variable notes and a Windows 11 pre-check script below.
 
-**Not included:** the `CFLVSwingFix.kext` described in the issue (its source is not available here) and the BIOS variable changes. According to the issue, without that patch 4K at 60 Hz can show snow or flicker after wake. The rest of this README, including *What works* and the release zip, refers to the original repository and was tested there, not on the 4K model.
+The rest of this README (including *What works*, SMBIOS `MacBookPro16,4`, `itlwm`, `VoodooHDA`, and the release zip) still refers to the original FHD repository unless noted in [4K (UHD) panel and BIOS setup](#4k-uhd-panel-and-bios-setup).
 
 macOS Tahoe 26.7.3 with OpenCore 1.0.8, upgraded from Sonoma 14.8.7, dual booting with Windows.
 
@@ -55,6 +58,7 @@ The configuration and the ACPI tables. Prebuilt kexts, drivers and OpenCore bina
 | `HfsPlus.efi` | | [OcBinaryData](https://github.com/acidanthera/OcBinaryData) (see [HfsPlus.efi](#hfsplusefi)) |
 | `Lilu.kext` | 1.7.2 | [Lilu](https://github.com/acidanthera/Lilu/releases) |
 | `WhateverGreen.kext` | 1.7.1 | [WhateverGreen](https://github.com/acidanthera/WhateverGreen/releases) |
+| `CFLVSwingFix.kext` | 1.0.0 | [CFLVSwingFix](https://github.com/TTKTommy/CFLVSwingFix) (MIT, source + build script; required for 4K 60 Hz eDP stability) |
 | `VirtualSMC.kext`, `SMCProcessor.kext`, `SMCBatteryManager.kext`, `SMCDellSensors.kext` | 1.3.8 | [VirtualSMC](https://github.com/acidanthera/VirtualSMC/releases) |
 | `VoodooPS2Controller.kext` | 2.3.7 | [VoodooPS2](https://github.com/acidanthera/VoodooPS2/releases) |
 | `VoodooI2C.kext`, `VoodooI2CHID.kext` | 2.9.1 | [VoodooI2C](https://github.com/VoodooI2C/VoodooI2C/releases) |
@@ -80,6 +84,70 @@ If an entry is enabled but its file is missing, OpenCore stops at boot with an e
 ### Serial numbers
 
 Generate your own with [GenSMBIOS](https://github.com/corpnewt/GenSMBIOS) for `MacBookPro16,4` and replace these in `PlatformInfo > Generic`: `SystemSerialNumber`, `MLB`, `SystemUUID`, `ROM`.
+
+## 4K (UHD) panel and BIOS setup
+
+### 4K 60 Hz eDP signal-swing fix (`CFLVSwingFix.kext`)
+
+On the 4K Sharp `SHP14AD` (`LQ133D1`, 3840×2160 @ 60 Hz, `533.25 MHz`, HBR2 5.40 Gbps × 4 lanes) panel, `AppleIntelCFLGraphicsFramebuffer` selects `HW strength setting=0x4` (`__ZL13gBTHWDPUValue[4]` = `0x0000201B / 0x0000009D`, 600 mV, 0 dB pre-emphasis, no `I_boost`). At 5.40 Gbps HBR2 this causes wake snow and random black-flicker in macOS (whereas 2.70 Gbps HBR / 4K30 and Windows 11 4K60 show 0 flicker).
+
+[`CFLVSwingFix.kext`](https://github.com/TTKTommy/CFLVSwingFix) is a minimal MIT-licensed Lilu plugin that verifies a 24-byte signature around `__ZL13gBTHWDPUValue[3..5]` and patches index `[4]` in RAM to Intel's adjacent official `DDI_BUF_TRANS` entry `[5]`: `0x80005012 / 0x000000C0` (**600 mV, 3.5 dB pre-emphasis + `I_boost`**). Both entries can be verified in Intel's upstream Linux `i915` `_kbl_u_trans_dp` table ([`intel_ddi_buf_trans.c` L217–L228](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/i915/display/intel_ddi_buf_trans.c#L217-L228)) and [Intel's Open Source Graphics PRMs](https://www.intel.com/content/www/us/en/docs/graphics-for-linux/developer-reference/1-0/overview.html).
+
+- **Verified on:** Dell XPS 13 7390 (i7-10710U, `SHP14AD` 4K60, BIOS `1.21.0`, OpenCore `1.0.8`, macOS `26.7.3`) — **0 wake snow and 0 flicker** across repeated `pmset displaysleepnow`, lid S3 sleep/wake, and normal desktop use.
+- **Other 4K panel variants:** Not every 4K 7390 ships with `SHP14AD`. `CFLVSwingFix.kext` supports boot-args `cflvswing=0..6` (default `1`; `0` or `-cflvswingoff` disables the patch; `2..6` select other Intel PRM `DDI_BUF_TRANS` presets) without rebuilding the kext.
+- **Note:** Do not force `-igfxfcms` / `complete-modeset` on internal `FB0` (WhateverGreen intentionally excludes built-in eDP; forcing it causes repeated link-training failures and VBlank timeouts).
+
+### Required BIOS settings (verified on BIOS 1.21.0)
+
+**Standard BIOS Setup:**
+- SATA Operation: `AHCI`
+- Secure Boot / Intel PTT / Intel SGX / VT-d / Block Sleep: `Disabled / OFF`
+- SpeedStep / C-States / Turbo Boost / Hyper-Threading / Intel Speed Shift (HWP) / Intel VT: `Enabled / ON`
+
+**Hidden BIOS Setup variables (via `modGRUBShell.efi`):**
+
+> [!CAUTION]
+> The offsets below are verified specifically for **Dell BIOS 1.21.0**. Setup variable offsets can differ across BIOS versions — do not apply these blindly on another BIOS version without checking its IFR dump first.
+
+| Command | Setting | Value | Notes |
+|---|---|---|---|
+| `setup_var SaSetup 0xF5 0x02` | DVMT Pre-Allocated | **64 MB** | **Required for 4K** (BIOS 1.21.0 max; 32 MB panics on 4K) |
+| `setup_var SaSetup 0xF6 0x02` | DVMT Total Gfx Mem | **256 MB** | Keep factory default (`0x02`) |
+| `setup_var CpuSetup 0x3E 0x00` | CFG Lock | **Disabled** | Required for `AppleXcpmCfgLock = false` |
+
+### Optional: Windows 11 read-only pre-check
+
+Before trying this EFI, you can run this read-only PowerShell snippet in Windows 11 (Administrator) to verify your exact model (`XPS 13 7390` vs `7390 2-in-1`), 4K panel EDID (`SHP14AD` or another panel), AHCI mode, Secure Boot, S3 sleep, and EFI partition size:
+
+<details>
+<summary>Show Windows 11 read-only pre-check PowerShell script</summary>
+
+```powershell
+$cs   = Get-CimInstance Win32_ComputerSystem
+$bios = Get-CimInstance Win32_BIOS
+$cpu  = Get-CimInstance Win32_Processor | Select-Object -First 1
+Write-Host "Model      : $($cs.Manufacturer) $($cs.Model)"
+Write-Host "BIOS       : $($bios.SMBIOSBIOSVersion)"
+Write-Host "CPU        : $($cpu.Name.Trim()) (VT-x=$($cpu.VirtualizationFirmwareEnabled))"
+try { Write-Host "SecureBoot : $(Confirm-SecureBootUEFI)" } catch { Write-Host "SecureBoot : Unknown" }
+Get-CimInstance Win32_VideoController | ForEach-Object {
+    Write-Host "GPU        : $($_.Name) | $($_.PNPDeviceID) | $($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)@$($_.CurrentRefreshRate)Hz"
+}
+Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorID | ForEach-Object {
+    $mfg  = ($_.ManufacturerName | Where-Object { $_ -ne 0 } | ForEach-Object { [char]$_ }) -join ''
+    $prod = ($_.ProductCodeID    | Where-Object { $_ -ne 0 } | ForEach-Object { [char]$_ }) -join ''
+    Write-Host "Panel EDID : Mfg=$mfg Product=$prod ($($_.InstanceName))"
+}
+Get-CimInstance Win32_SCSIController | ForEach-Object { Write-Host "Storage    : $($_.Name) ($($_.DriverName))" }
+Get-Partition | Where-Object { $_.GptType -eq '{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}' } | ForEach-Object {
+    Write-Host "EFI (ESP)  : Disk$($_.DiskNumber) Part$($_.PartitionNumber) $([math]::Round($_.Size/1MB,0)) MB"
+}
+(powercfg /a | Out-String).Trim().Split("`n") | Select-Object -First 6 | ForEach-Object { Write-Host $_.TrimEnd() }
+```
+
+To inspect the exact BIOS VBT (`$VBT`) eDP swing/pre-emphasis table for a non-`SHP14AD` panel, either extract `$VBT` from the Dell BIOS image with `UEFITool` or boot a Linux Live USB and run `intel_vbt_decode --file=/sys/kernel/debug/dri/0/i915_vbt`.
+
+</details>
 
 ## Wi-Fi
 
