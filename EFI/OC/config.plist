@@ -520,7 +520,9 @@
 				FAAAAA==
 				</data>
 				<key>enable-backlight-registers-fix</key>
-				<integer>1</integer>
+				<data>
+				AQAAAA==
+				</data>
 				<key>enable-dpcd-max-link-rate-fix</key>
 				<data>
 				AQAAAA==
@@ -675,6 +677,24 @@
 				<true/>
 				<key>ExecutablePath</key>
 				<string>Contents/MacOS/WhateverGreen</string>
+				<key>MaxKernel</key>
+				<string></string>
+				<key>MinKernel</key>
+				<string></string>
+				<key>PlistPath</key>
+				<string>Contents/Info.plist</string>
+			</dict>
+			<dict>
+				<key>Arch</key>
+				<string>x86_64</string>
+				<key>BundlePath</key>
+				<string>CFLVSwingFix.kext</string>
+				<key>Comment</key>
+				<string>Lilu plugin: 4K60 eDP DDI_BUF_TRANS voltage-swing fix (cflvswing=0..6, default 1)</string>
+				<key>Enabled</key>
+				<true/>
+				<key>ExecutablePath</key>
+				<string>Contents/MacOS/CFLVSwingFix</string>
 				<key>MaxKernel</key>
 				<string></string>
 				<key>MinKernel</key>
@@ -1229,7 +1249,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>-igfxblr igfxrpsc=1 -vi2c-force-polling -ibtcompatbeta</string>
+				<string>-igfxblr -vi2c-force-polling -ibtcompatbeta</string>
 				<key>csr-active-config</key>
 				<data>
 				AwQAAA==
