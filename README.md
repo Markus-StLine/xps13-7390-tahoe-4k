@@ -95,6 +95,10 @@ On the 4K Sharp `SHP14AD` (`LQ133D1`, 3840×2160 @ 60 Hz, `533.25 MHz`, HBR2 5.4
 
 - **Verified on:** Dell XPS 13 7390 (i7-10710U, `SHP14AD` 4K60, BIOS `1.21.0`, OpenCore `1.0.8`, macOS `26.7.3`) — **0 wake snow and 0 flicker** across repeated `pmset displaysleepnow`, lid S3 sleep/wake, and normal desktop use.
 - **Other 4K panel variants:** Not every 4K 7390 ships with `SHP14AD`. `CFLVSwingFix.kext` supports boot-args `cflvswing=0..6` (default `1`; `0` or `-cflvswingoff` disables the patch; `2..6` select other Intel PRM `DDI_BUF_TRANS` presets) without rebuilding the kext.
+- **Caution (reviewed, not tested by the repository owner):**
+  - Build `CFLVSwingFix.kext` from the [source](https://github.com/TTKTommy/CFLVSwingFix) rather than trusting the prebuilt zip, or at least try it from a USB stick first.
+  - Presets `1`, `2`, `3` and `5` use entries of Intel's `_kbl_u_trans_dp` table. Presets `4` and `6` are custom values, not official entries.
+  - The patch changes one entry of a shared table, so it may also affect external DisplayPort / USB-C outputs. That has not been tested.
 - **Note:** Do not force `-igfxfcms` / `complete-modeset` on internal `FB0` (WhateverGreen intentionally excludes built-in eDP; forcing it causes repeated link-training failures and VBlank timeouts).
 
 ### Required BIOS settings (verified on BIOS 1.21.0)
